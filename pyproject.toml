@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pothole-detector"
+version = "0.1.0"
+description = "Lightweight real-time pothole detection from ESP32-CAM Wi-Fi stream with automated reporting and free OpenStreetMap + Google Maps links."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "onnxruntime>=1.17",
+    "opencv-python>=4.9",
+    "requests>=2.31",
+    "Jinja2>=3.1",
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+train = [
+    "torch>=2.2",
+    "torchvision>=0.17",
+    "ultralytics>=8.3",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

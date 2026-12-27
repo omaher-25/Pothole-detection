@@ -1,0 +1,147 @@
+1. WHAT THIS PROJECT DOES
+-------------------------
+An ESP32-CAM with a NEO-6M GPS module sends live road video and GPS
+location over Wi-Fi to a laptop. The laptop runs a lightweight YOLOv8n
+AI model to detect potholes, avoids counting the same pothole twice,
+shows everything live on a local website, and creates reports with
+Google Maps links.
+
+
+2. COMPONENTS USED
+------------------
+- AI-Thinker ESP32-CAM (has OV2640 camera + Wi-Fi)
+- NEO-6M GPS Module (with antenna)
+- 5V Power Supply 
+- USB-to-TTL Adapter (Power supply and to upload the code to ESP32-CAM)
+- Laptop (runs Python + ONNX model on CPU, no GPU needed)
+
+
+3. BLOCK DIAGRAM
+----------------
+  [5V Power Bank]
+     |       |
+     v       v
+  [NEO-6M]  [ESP32-CAM + OV2640 Camera]
+   GPS       (hosts Wi-Fi: ESP32-POTHOLE-CAM)
+   TX->GPIO14       |
+                    |  Wi-Fi (IP: 192.168.4.1)
+                    |  - Video: http://192.168.4.1:81/stream
+                    |  - GPS:   http://192.168.4.1/gps
+                    v
+            [Laptop - Python App]
+                    |
+                    +--> 1. Reads latest camera frame (640x480)
+                    +--> 2. Resizes image to 416x416 for AI model
+                    +--> 3. YOLOv8n ONNX detects potholes
+                    +--> 4. Tags pothole with NEO-6M GPS location
+                    +--> 5. Skips duplicates (within 8 meters)
+                    +--> 6. Saves photo + data in SQLite database
+                    |--> 7. Size of the picture is around 14kb and compressed to 4kb
+                    +--> Auto Reports: HTML, CSV, GeoJSON, Google Maps links
+
+
+4. WIRING CONNECTIONS
+---------------------
+NEO-6M GPS to ESP32-CAM:
+- NEO-6M VCC  ->  ESP32-CAM 5V
+- NEO-6M GND  ->  ESP32-CAM GND
+- NEO-6M TX   ->  ESP32-CAM GPIO 14
+
+Power to ESP32-CAM:
+- +5V  ->  5V pin
+- GND  ->  GND pin
+
+5. CAMERA SPECS (OV2640 ON ESP32-CAM)
+-------------------------------------
+- Sensor:        OV2640
+- Format:        JPEG (sent as MJPEG video stream)
+- Resolution:    640 x 480 (VGA)
+- Board:         AiThinker ESPCAM
+
+6. IMAGE SIZES SENT & USED
+--------------------------
+- Sent by ESP32-CAM over Wi-Fi:
+    Resolution:  640 x 480 pixels (JPEG)
+    File Size:   About 12 KB
+
+- Given to AI Model (letterbox resized with gray padding):
+    Size:        416 x 416 pixels, 3 colors (RGB), float32
+
+- Saved Pothole Evidence Photos (reports/snapshots/):
+    Resolution:  640 x 480 pixels (JPEG quality 88, with boxes drawn)
+    File Size:   About 4kb (Compressed)
+
+- Shown on Live Website Stream (/stream.mjpg):
+    Resolution:  640 x 480 pixels
+
+
+7. AI DETECTION MODEL
+---------------------
+- Model Type:    YOLOv8n (lightweight nano version)
+- File Used:     models/pothole_yolov8n.onnx
+- File Size:     12.1 MB
+- Input Size:    416 x 416 (RGB image)
+- Class:         1 class only ("pothole")
+- Training Data: 71 train + 20 val + 10 test = 101 images
+
+8. GPS & DUPLICATE FILTER RULES
+-------------------------------
+- Severity Levels:
+    HIGH   = large pothole (weighted score >= 0.045)
+    MEDIUM = medium pothole (weighted score >= 0.015)
+    LOW    = small pothole  (weighted score <  0.015)
+
+
+9. WI-FI & WEB ADDRESSES
+------------------------
+ESP32-CAM Wi-Fi:
+- Wi-Fi Name:  ESP32-POTHOLE-CAM
+- Password:    12345678
+- Video URL:   http://192.168.4.1:81/stream
+- GPS URL:     http://192.168.4.1/gps
+- Health URL:  http://192.168.4.1/
+
+Laptop Local Website:
+- Dashboard:   http://127.0.0.1:8080
+- Live API:    http://127.0.0.1:8080/api/data
+- Live Video:  http://127.0.0.1:8080/stream.mjpg
+- Single Frame:http://127.0.0.1:8080/frame.jpg
+- Stop Button: POST http://127.0.0.1:8080/api/stop
+- Downloads:   /download/csv, /download/geojson, /download/html
+
+
+10. OUTPUT FILES SAVED (IN reports/ FOLDER)
+-------------------------------------------
+- potholes.db          SQLite database of all detections
+- snapshots/*.jpg      Saved photos with detection boxes
+- pothole_report.html  Visual report (map, chart, table, PDF print)
+- potholes.csv         Excel table with Google Maps links
+- potholes.geojson     Map layer file for GIS / Google My Maps
+
+Free Google Maps Links:
+- Single pin: https://www.google.com/maps?q=LAT,LON
+- Route:      https://www.google.com/maps/dir/LAT1,LON1/LAT2,LON2/...
+
+
+11. MAIN PROJECT FILES
+----------------------
+- esp32_cam/esp32_pothole_cam/esp32_pothole_cam.ino  ESP32-CAM + GPS code
+- models/pothole_yolov8n.onnx                        Trained AI model
+- src/pothole_detector/                              Main Python code
+- scripts/run_live.py                                Starts live detection
+- scripts/serve_web.py                               Views old reports
+- scripts/package_client.py                          Builds client zip
+- dist/pothole_detector_client.zip                   Ready-to-send zip (10.9 MB)
+- requirements.txt                                   Python packages needed
+
+
+12. SOFTWARE DEPENDENCIES
+----------------------------------------------------
+Python 3.10+ with:
+- numpy
+- onnxruntime
+- opencv-python
+- requests
+- Jinja2
+- pyserial
+- YoLo8n model
